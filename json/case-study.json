@@ -1,0 +1,84 @@
+{
+  "title": "Building Audiences Hierarchy",
+  "note": "Media blocks for the case study. Each item is inserted after the page element whose data-anchor matches 'anchor'. kind: image | video.",
+  "items": [
+    {
+      "id": "m1",
+      "anchor": "pc-2",
+      "kind": "image",
+      "src": "media/audience_listing.png",
+      "caption": "Audience Manager today: every audience is standalone, built from its own filters, with no parent or child."
+    },
+    {
+      "id": "m2",
+      "anchor": "prev-2",
+      "kind": "image",
+      "src": "media/duplicate_filters.png",
+      "caption": "The duplication problem: the same Add to cart and Avg. transactional value filters re-entered in every condition group, and again in every related audience."
+    },
+    {
+      "id": "m3",
+      "anchor": "id-4",
+      "kind": "image",
+      "src": "media/compare_create.png",
+      "caption": "Before and after: add a parent audience and create a hierarchy. One optional step, and the parent’s filters come along."
+    },
+    {
+      "id": "m4",
+      "anchor": "id-4",
+      "kind": "image",
+      "src": "media/gif_create.gif",
+      "caption": "The same comparison, animated: standalone to child."
+    },
+    {
+      "id": "m5",
+      "anchor": "al-2",
+      "kind": "image",
+      "src": "media/tradeoffs.png",
+      "caption": "Five decisions the team aligned on, each paired with the option we left out."
+    },
+    {
+      "id": "m6",
+      "anchor": "fp-3",
+      "kind": "image",
+      "src": "media/final_pick_parent.gif",
+      "caption": "Picking a parent: find it like any other audience, check its lineage, then add only what’s new."
+    },
+    {
+      "id": "m7",
+      "anchor": "fp-3",
+      "kind": "image",
+      "src": "media/compare_details.png",
+      "caption": "Audience details, before and after: one new tab and the parent shown on top, not a new module."
+    },
+    {
+      "id": "m8",
+      "anchor": "fp-4",
+      "kind": "image",
+      "src": "media/level6_limit.gif",
+      "caption": "Hitting the 6-level limit: Summer season still shows up in search, but selecting it explains why it can’t be a parent, before anything is saved."
+    },
+    {
+      "id": "m9",
+      "anchor": "fp-6",
+      "kind": "image",
+      "src": "media/final_edit_parent.gif",
+      "caption": "Edit mode: the in-use warning comes first, then the parent can be replaced or removed while child filters stay editable."
+    },
+    {
+      "id": "m10",
+      "anchor": "fp-6",
+      "kind": "image",
+      "src": "media/compare_edit.png",
+      "caption": "Edit flow, before and after: the screen barely changes, but the audience now sits in a lineage."
+    },
+    {
+      "id": "m11",
+      "anchor": "im-0",
+      "kind": "video",
+      "src": "media/walkthrough.mp4",
+      "poster": "media/walkthrough_poster.jpg",
+      "caption": "Walkthrough: creating Gold tier customers under Birthday Bonus Members, then editing it in place. 90 seconds."
+    }
+  ]
+}
