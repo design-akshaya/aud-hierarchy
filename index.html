@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Building Audiences Hierarchy</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap">
+<style id="cs-style">
+/* Layout: a fixed overlay holds one floating rounded panel; an inner div scrolls; a 140px sticky rail sits left of the content; media blocks come from the JSON state. Single light look by design. */
+:root {
+  --paper: #FAFAF9;
+  --ink: #292524;
+  --stone: #78716C;
+  --stone-soft: #A8A29E;
+  --rule: #E7E5E4;
+  --wash: #F5F5F4;
+  --page: #EFEDEB;
+  --pink: #FFA1CC;
+  --maroon: #6B0F3A;
+  --blob-pink: #FFC2DD;
+  --blob-blue: #BFD5FF;
+  --a-purple: #9810FA;
+  --a-blue: #155DFC;
+  --a-orange: #F54A00;
+  --a-green: #008236;
+  --sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --hand: 'Caveat', 'Shadows Into Light', 'Comic Sans MS', cursive;
+  color-scheme: light;
+}
+@property --rl { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+body { background: var(--page); color: var(--ink); font: 14px/1.25 var(--sans); }
+#cs-mount { position: relative; }
+[hidden] { display: none !important; }
+
+/* backdrop */
+.cs-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: linear-gradient(160deg, #F7F5F3 0%, var(--page) 55%, #ECEAF2 100%); }
+.cs-bg::before, .cs-bg::after { content: ""; position: absolute; border-radius: 50%; filter: blur(90px); opacity: .75; }
+.cs-bg::before { width: 46vw; height: 46vw; left: -10vw; top: -14vw; background: var(--blob-pink); }
+.cs-bg::after { width: 52vw; height: 52vw; right: -16vw; bottom: -22vw; background: var(--blob-blue); }
+
+/* overlay + panel */
+.cs-overlay { position: fixed; inset: 0; z-index: 1; display: flex;
+  padding-top: calc(32px + env(safe-area-inset-top, 0px)); padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(52px, env(safe-area-inset-left, 0px)); padding-right: max(52px, env(safe-area-inset-right, 0px)); }
+.cs-panel { position: relative; flex: 1; min-width: 0; border-radius: 20px; background: var(--paper); overflow: hidden;
+  box-shadow: 0 24px 60px rgba(28, 25, 23, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05); animation: cs-rise .6s ease-out both; }
+@keyframes cs-rise { from { opacity: 0; transform: translateY(16px); } }
+.cs-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.cs-inner { max-width: 1060px; margin: 0 auto; padding: 72px 64px 180px; display: grid; grid-template-columns: 140px minmax(0, 1fr); column-gap: 80px; align-items: start; }
+
+/* rail */
+.cs-rail { position: sticky; top: 24px; grid-column: 1; grid-row: 1 / span 2; padding-top: 4px; }
+.cs-rail ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; }
+.cs-rail button { appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left;
+  font: 400 16px/1.25 var(--sans); color: var(--stone); transition: color .2s ease; }
+.cs-rail button:hover { color: var(--ink); }
+.cs-rail button.is-on { color: var(--ink); font-weight: 500; }
+.cs-rail button:focus-visible, .cs-jump__btn:focus-visible { outline: 2px solid var(--a-blue); outline-offset: 3px; border-radius: 6px; }
+.cs-jump { display: none; }
+
+/* content */
+.cs-content { grid-column: 2; min-width: 0; }
+.cs-eyebrow, .cs-mono { font: 400 13px/1.4 var(--mono); color: var(--stone); letter-spacing: 0; }
+.cs-head h1 { font: 500 32px/1.15 var(--sans); letter-spacing: -0.01em; margin: 10px 0 0; text-wrap: balance; }
+.cs-meta { display: grid; grid-template-columns: 0.7fr 1.2fr 1.6fr; gap: 32px; margin-top: 36px; }
+.cs-meta dt { font: 400 13px/1.4 var(--mono); color: var(--stone); margin-bottom: 6px; }
+.cs-meta dd { margin: 0; font: 400 14px/1.55 var(--sans); }
+.cs-meta ul { list-style: none; margin: 0; padding: 0; }
+.cs-gap { height: 160px; }
+
+section.cs-sec { scroll-margin-top: 24px; }
+section.cs-sec + section.cs-sec { margin-top: 104px; }
+.cs-sec h2 { font: 500 19px/1.3 var(--sans); margin: 6px 0 16px; text-wrap: balance; }
+.cs-sec h3 { font: 500 15px/1.35 var(--sans); margin: 34px 0 10px; }
+.cs-sec p, .cs-sec li { font-size: 15px; line-height: 1.6; }
+.cs-sec p { max-width: 62ch; margin: 0 0 14px; }
+.cs-sec strong { font-weight: 500; }
+.cs-list { max-width: 62ch; margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; }
+.cs-steps { list-style: none; counter-reset: s; padding: 0; margin: 0 0 14px; max-width: 64ch; display: grid; gap: 12px; }
+.cs-steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; }
+.cs-steps li::before { content: counter(s, decimal-leading-zero); font: 400 13px/1.85 var(--mono); color: var(--stone-soft); }
+.cs-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 22px; }
+.cs-flow span { font: 500 14px/1 var(--sans); padding: 10px 14px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+.cs-flow i { font-style: normal; color: var(--stone-soft); font-family: var(--mono); }
+.cs-quote { margin: 20px 0 6px; max-width: 54ch; font: 500 18px/1.45 var(--sans); letter-spacing: -0.005em; }
+.cs-quote::before { content: "“"; color: var(--stone-soft); margin-right: 2px; }
+.cs-quote::after { content: "”"; color: var(--stone-soft); }
+.cs-note { font: 400 13px/1.5 var(--mono); color: var(--stone); padding: 12px 14px; border-radius: 10px; background: var(--wash); max-width: 62ch; }
+
+/* annotations (problem statement) */
+.cs-annotated { font-size: 15px; line-height: 1.7 !important; max-width: 64ch !important; }
+.cs-annot { display: inline-block; position: relative; margin-bottom: calc(1.15em + 17px); }
+.cs-annot--purple { --annot: var(--a-purple); } .cs-annot--blue { --annot: var(--a-blue); }
+.cs-annot--orange { --annot: var(--a-orange); } .cs-annot--green { --annot: var(--a-green); }
+.cs-annot__brace { position: absolute; left: 0; right: 0; top: calc(100% + 2px); height: 10px; background: var(--annot);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M1 1Q1 5 6 5H94Q100 5 100 9Q100 5 106 5H194Q199 5 199 1' fill='none' stroke='black' stroke-width='1.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M1 1Q1 5 6 5H94Q100 5 100 9Q100 5 106 5H194Q199 5 199 1' fill='none' stroke='black' stroke-width='1.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.cs-annot__label { position: absolute; left: 0; right: 0; top: calc(100% + 13px); text-align: center; font: 600 1.15em/1 var(--hand); color: var(--annot); white-space: nowrap; }
+
+/* media + placeholders */
+.cs-item { position: relative; margin: 30px 0; }
+.cs-item img, .cs-item video { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 10px 30px -18px rgba(28,25,23,.35); }
+.cs-item img { cursor: zoom-in; }
+.cs-item figcaption { font: 400 12.5px/1.45 var(--mono); color: var(--stone); margin-top: 10px; max-width: 70ch; }
+.cs-ph { aspect-ratio: 16 / 9; max-width: 100%; border-radius: 14px; border: 1.5px dashed #D6D3D1; background:
+  repeating-linear-gradient(135deg, transparent 0 11px, rgba(120,113,108,.06) 11px 12px), var(--wash);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; box-sizing: border-box; }
+.cs-ph__icon { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: 0 0 0 1px var(--rule); color: var(--stone); }
+.cs-ph__label { font: 500 14px/1.35 var(--sans); color: var(--ink); }
+.cs-ph__hint { font: 400 12.5px/1.4 var(--mono); color: var(--stone); max-width: 44ch; }
+.cs-ph--text { aspect-ratio: auto; min-height: 110px; }
+
+/* reveal */
+html.js-reveal [data-reveal] { opacity: .2; transform: translateY(10px); filter: blur(2px); transition: opacity .7s ease-out, transform .7s ease-out, filter .7s ease-out; }
+html.js-reveal [data-reveal].is-in { opacity: 1; transform: none; filter: none; }
+html.js-reveal [data-reveal-lines] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--rl) - 25%), rgba(0,0,0,.18) var(--rl)); mask-image: linear-gradient(to bottom, #000 calc(var(--rl) - 25%), rgba(0,0,0,.18) var(--rl)); }
+html.js-reveal [data-reveal-lines].is-in { animation: cs-lines 1.2s ease-out forwards; }
+@keyframes cs-lines { from { --rl: 0%; } to { --rl: 150%; } }
+
+.cs-toast { position: fixed; z-index: 41; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 8px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+  font: 400 12.5px/1.3 var(--mono); color: #fff; background: var(--ink); padding: 9px 14px; border-radius: 999px; }
+.cs-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* lightbox */
+.cs-lb { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-left, 0px)); background: rgba(28,25,23,.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); cursor: zoom-out; }
+.cs-lb img { max-width: 94vw; max-height: 88vh; border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,.4); background: #fff; }
+
+/* tablet */
+@media (max-width: 1000px) {
+  .cs-inner { grid-template-columns: minmax(0, 1fr); padding: 0 40px 160px; }
+  .cs-rail { grid-column: 1; grid-row: auto; top: 0; z-index: 5; margin: 0 -40px 48px; padding: 12px 40px; background: rgba(250,250,249,.94); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
+  .cs-rail ul { flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .cs-rail ul::-webkit-scrollbar { display: none; }
+  .cs-rail button { white-space: nowrap; font-size: 14px; padding: 8px 12px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+  .cs-rail button.is-on { background: var(--ink); color: var(--paper); box-shadow: none; }
+  .cs-content { grid-column: 1; }
+  .cs-head { padding-top: 8px; }
+  .cs-meta { grid-template-columns: 1fr 1fr; }
+  .cs-meta div:last-child { grid-column: 1 / -1; }
+  .cs-annot__brace { height: 7px; }
+  .cs-annot__label { top: calc(100% + 10px); }
+}
+
+/* mobile */
+@media (max-width: 640px) {
+  .cs-overlay { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .cs-panel { border-radius: 15px; }
+  .cs-inner { padding: 0 20px 140px; }
+  .cs-rail { display: none; }
+  .cs-jump { display: block; position: sticky; top: 0; z-index: 5; margin: 0 -20px 28px; padding: 10px 20px; background: rgba(250,250,249,.95); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
+  .cs-jump__btn { width: 100%; display: flex; justify-content: space-between; align-items: center; appearance: none; border: 0; background: #fff; box-shadow: 0 0 0 1px var(--rule); border-radius: 10px; height: 40px; padding: 0 14px; font: 500 14px/1 var(--sans); color: var(--ink); cursor: pointer; }
+  .cs-jump__btn span { font: 400 12px/1 var(--mono); color: var(--stone); }
+  .cs-jump ul { list-style: none; margin: 8px 0 0; padding: 6px; background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px var(--rule), 0 16px 32px rgba(0,0,0,.12); }
+  .cs-jump li button { width: 100%; text-align: left; appearance: none; border: 0; background: none; padding: 11px 10px; border-radius: 8px; font: 400 14px/1.2 var(--sans); color: var(--stone); cursor: pointer; }
+  .cs-jump li button.is-on { color: var(--ink); font-weight: 500; background: var(--wash); }
+  .cs-head { padding-top: 6px; }
+  .cs-head h1 { font-size: clamp(24px, 6vw, 32px); }
+  .cs-meta { grid-template-columns: 1fr; gap: 20px; }
+  .cs-eyebrow, .cs-mono, .cs-meta dt { font-size: 12px; }
+  .cs-gap { height: 80px; }
+  section.cs-sec + section.cs-sec { margin-top: 72px; }
+  .cs-sec p, .cs-sec li { font-size: 14.5px; }
+  .cs-annot { display: block; width: fit-content; max-width: 100%; }
+  .cs-annot__brace { height: 6px; }
+  .cs-annot__label { font-size: 1em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cs-panel { animation: none; }
+  html.js-reveal [data-reveal], html.js-reveal [data-reveal-lines] { opacity: 1; transform: none; filter: none; -webkit-mask-image: none; mask-image: none; animation: none; }
+}
+</style>
+<style>html,body{margin:0;padding:0}img{max-width:100%}</style>
+</head>
+<body>
+<div id="cs-mount"></div>
+<template id="cs-tpl">
+<div class="cs-bg" aria-hidden="true"></div>
+<div class="cs-overlay">
+  <main class="cs-panel">
+    <div class="cs-scroll" id="cs-scroll">
+      <div class="cs-inner">
+        <nav class="cs-rail" aria-label="Sections"><ul></ul></nav>
+        <div class="cs-jump"><button class="cs-jump__btn" type="button" aria-expanded="false" aria-controls="cs-jump-list">Jump to section <span>▾</span></button><ul id="cs-jump-list" hidden></ul></div>
+
+        <div class="cs-content">
+          <header class="cs-head" data-reveal>
+            <div class="cs-eyebrow">case study · 6 min read</div>
+            <h1>Building Audiences Hierarchy</h1>
+            <dl class="cs-meta">
+              <div><dt>Timeline</dt><dd>2 months</dd></div>
+              <div><dt>Contributors</dt><dd><ul><li>1 Product Manager</li><li>1 Product Designer (me)</li><li>1 Frontend Developer</li><li>1 Backend Developer</li></ul></dd></div>
+              <div><dt>My Contribution</dt><dd><ul><li>Research on the acquired platform and priority clients</li><li>Gap analysis and trade-off decisions</li><li>End-to-end interaction design for create and edit</li><li>Cross-product validation with campaigns, journeys, promotions and coupons</li><li>Testing with CSMs and the team</li></ul></dd></div>
+            </dl>
+          </header>
+          <div class="cs-gap" aria-hidden="true"></div>
+
+          <section class="cs-sec" id="product-context" data-title="Product Context">
+            <div class="cs-eyebrow" data-anchor="pc-0">Some Overview</div>
+            <h2>Product Context</h2>
+            <p data-reveal-lines data-anchor="pc-1">Capillary’s Audience Manager is where marketers decide who they are targeting. They build an audience by stacking filters, like tier is Gold or purchased in the last 90 days, and that audience then powers campaigns, journeys, promotions, coupons and more across the platform.</p>
+            <p data-reveal-lines data-anchor="pc-2">With the acquisition of a new product, onboarding its existing clients became a requirement. These clients worked with audiences differently: their audience groups followed a hierarchy, where a child audience builds on top of its parent’s filters.</p>
+          </section>
+
+          <section class="cs-sec" id="problem-statement" data-title="Problem Statement">
+            <h2>Problem Statement</h2>
+            <p data-reveal-lines data-anchor="ps-1">The acquired clients had to be onboarded soon, without hampering their day-to-day work. To import their data, our audiences needed to follow a hierarchy, and Capillary inherently did not support one: every audience group was standalone, with no concept of a parent or a child.</p>
+            <p data-reveal-lines data-anchor="ps-2">The catch was that audiences sit underneath almost everything else on the platform. Whatever we introduced could not break the campaigns, journeys, promotions and coupons already using them.</p>
+            <p class="cs-annotated" data-reveal data-anchor="ps-3">
+              <span class="cs-annot cs-annot--purple"><span class="cs-annot__text">Marketers, new and existing,</span><span class="cs-annot__brace" aria-hidden="true"></span><span class="cs-annot__label">User</span></span>
+              are
+              <span class="cs-annot cs-annot--blue"><span class="cs-annot__text">the ones who build every audience.</span><span class="cs-annot__brace" aria-hidden="true"></span><span class="cs-annot__label">User Role</span></span>
+              They need
+              <span class="cs-annot cs-annot--orange"><span class="cs-annot__text">to define base filters only once,</span><span class="cs-annot__brace" aria-hidden="true"></span><span class="cs-annot__label">User Need</span></span>
+              so they can
+              <span class="cs-annot cs-annot--green"><span class="cs-annot__text">move over fast and stop rebuilding.</span><span class="cs-annot__brace" aria-hidden="true"></span><span class="cs-annot__label">Goal</span></span>
+            </p>
+          </section>
+
+          <section class="cs-sec" id="previous-solution" data-title="What was the Previous Solution?">
+            <div class="cs-eyebrow">Preliminary Research</div>
+            <h2>What was the Previous Solution?</h2>
+            <p data-reveal-lines data-anchor="prev-1">There wasn’t one. With no parent or child in Audience Manager, every narrower audience was built from scratch. A marketer who wanted “Gold tier, active in the last 90 days, who also bought premium products” re-entered the same base filters each time. Every one of those audiences meant another create API call and another near-duplicate sitting in the database.</p>
+            <p data-reveal-lines data-anchor="prev-2">For the acquired clients it was a harder stop. Their hierarchies had no equivalent on our side, so the move and import of their audiences was on hold until hierarchy existed.</p>
+            <p data-reveal-lines data-anchor="prev-3">To understand what we were really solving for, I studied the acquired platform and the P0 clients lined up for onboarding: how they built their hierarchies, how deep they went, and what they expected to just work on day one.</p>
+          </section>
+
+          <section class="cs-sec" id="ideation" data-title="Ideation and Brainstorming">
+            <div class="cs-eyebrow">Getting to Work</div>
+            <h2>Ideation and Brainstorming</h2>
+            <p data-reveal-lines data-anchor="id-1">I looked at the problem as two connected but different needs.</p>
+            <p data-reveal-lines data-anchor="id-2">The first was <strong>Familiar onboarding</strong>. The clients moving over had to find their major features in Capillary, inside a flow that felt familiar, so onboarding didn’t come with a learning curve.</p>
+            <p data-reveal-lines data-anchor="id-3">The second was <strong>Cohesive hierarchy</strong>. Parent-child audiences had to feel native to the Audience Manager that existing Capillary marketers already knew, not like a separate module bolted on.</p>
+            <h3>How I approached it</h3>
+            <ol class="cs-steps" data-reveal data-anchor="id-4">
+              <li><span><strong>Find the blocker.</strong> Pin down exactly what stopped the import and where the gap between the two platforms was.</span></li>
+              <li><span><strong>Study the acquired platform and P0 clients.</strong> Learn their behaviour and expectations, not just their data model.</span></li>
+              <li><span><strong>Outline the enhancements.</strong> List the major changes needed on our side to close that gap.</span></li>
+              <li><span><strong>Decide the trade-offs.</strong> Choose what to accommodate and what to leave out. Validate across products, since campaigns, journeys, promotions and coupons all depend on audiences.</span></li>
+              <li><span><strong>Iterate on the design.</strong> Keep the flow as close to today’s as possible, so the learning curve stays small.</span></li>
+              <li><span><strong>Test it.</strong> Go back and forth with the CSMs (customer success managers), and run mock testing where developers and the wider team came up with use cases and tried to break things.</span></li>
+            </ol>
+          </section>
+
+          <section class="cs-sec" id="aligning" data-title="Aligning the Team">
+            <h2>Aligning the Team</h2>
+            <p data-reveal-lines data-anchor="al-1">I took what I’d learnt from the acquired platform to the PMs and developers, to work out what was feasible without putting the rest of the platform at risk. Every extra option in a hierarchy multiplies the cases to handle, so most of our conversations were about what to leave out. We finally aligned on the following:</p>
+            <ul class="cs-list" data-reveal data-anchor="al-2">
+              <li><strong>One parent per audience:</strong> a strict tree is easier to reason about, needs no checks for loops, and keeps refreshes simple.</li>
+              <li><strong>Inherit everything, read-only:</strong> a child always stays inside its parent’s boundaries, so nobody can accidentally widen an audience.</li>
+              <li><strong>Filter-based audiences only:</strong> audiences uploaded through CSV or FTP stay standalone, because a child can’t tell when an uploaded list has changed.</li>
+              <li><strong>One processing type per tree:</strong> a hierarchy is either all batch or all real-time, so refreshes never have to coordinate two systems.</li>
+              <li><strong>A cap of 6 levels:</strong> deep enough for the hierarchies we saw, while keeping the growth of a lineage under control.</li>
+            </ul>
+            <p data-reveal-lines data-anchor="al-3">Instead of building hierarchy as a new, separate module, we could fold it into the create and edit flows marketers already used every day.</p>
+          </section>
+
+          <section class="cs-sec" id="final-product" data-title="The Final Product">
+            <div class="cs-eyebrow">The Build</div>
+            <h2>The Final Product</h2>
+            <p data-reveal-lines data-anchor="fp-1">Audience Hierarchy lives inside the create and edit flows marketers already know. The idea was simple:</p>
+            <div class="cs-flow" data-reveal data-anchor="fp-2"><span>Pick a parent</span><i>→</i><span>Inherit its filters</span><i>→</i><span>Add only what’s new</span></div>
+            <h3>Create: a lineage or a standalone audience</h3>
+            <p data-reveal-lines data-anchor="fp-3">Create mode gives marketers the freedom to start a lineage or a standalone audience. Choosing a parent is one new, optional step in the familiar flow. Before joining, they can view the parent’s full lineage, from the root down, along with its filters. Once a parent is picked, its filters sit on top, locked, and anything new is added below with AND. Skip the parent, and the audience behaves exactly as it does today.</p>
+            <h3>Controlled depth: up to 6 levels</h3>
+            <p data-reveal-lines data-anchor="fp-4">A parent or root can carry a lineage up to 6 levels deep. This was a limit I introduced to keep the growth of a lineage under control. An audience already at level 6 can’t take a new child.</p>
+            <h3>Edit mode, the superstar</h3>
+            <p data-reveal-lines data-anchor="fp-5">Edit mode is where hierarchy really pays off. It lets marketers bring existing standalone Capillary audiences into a lineage, replace or remove a parent, and change child filters in place. If the audience is already in use, a warning shows what will be affected before anything is saved. The question it answers is:</p>
+            <p class="cs-quote" data-reveal data-anchor="fp-6">If I change this audience, what happens to everything above and below it?</p>
+            <h3>What it had to handle</h3>
+            <p data-reveal-lines data-anchor="fp-7">For every audience built with filters, the design had to support:</p>
+            <ul class="cs-list" data-reveal data-anchor="fp-8">
+              <li>Editing audiences, including adding and removing audience chunks</li>
+              <li>Editing individual filters within each chunk</li>
+              <li>Duplicating</li>
+              <li>Archiving</li>
+              <li>Merging groups in between</li>
+              <li>Adding and creating new children</li>
+              <li>Sibling, parent and child lineage</li>
+            </ul>
+            <p data-reveal-lines data-anchor="fp-9">For each of these, we had to work out the impact on the children, the parents and the rest of the lineage after any change at the selected level.</p>
+            <p data-reveal-lines data-anchor="fp-10">This shifted audiences from standalone lists to building blocks that inherit from each other.</p>
+          </section>
+
+          <section class="cs-sec" id="impact" data-title="Impact">
+            <div class="cs-eyebrow" data-anchor="im-0">What changed?</div>
+            <h2>Impact</h2>
+            <p data-reveal-lines data-anchor="im-1">Though it started as a requirement for onboarding acquired clients, the feature ended up helping every marketer using Audience Manager.</p>
+            <ul class="cs-list" data-reveal data-anchor="im-2">
+              <li><strong>Less manual work:</strong> base filters are defined once on a parent, instead of being recreated for every audience group.</li>
+              <li><strong>Less tech effort:</strong> fewer create API calls, and no pile-up of near-duplicate audiences in the database.</li>
+              <li><strong>Nothing left behind:</strong> existing Capillary audience groups can join a hierarchy seamlessly and inherit all of their parent’s filters.</li>
+              <li><strong>Onboarding unblocked:</strong> acquired clients could bring their hierarchies over without changing how they work.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="cs-toast" role="status" aria-live="polite"></div>
+</template>
+<script id="cs-app">
+function csBoot(saved) {
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) document.documentElement.classList.add('js-reveal');
+
+  var tpl = document.getElementById('cs-tpl');
+  var mount = document.getElementById('cs-mount');
+  var state = JSON.parse(JSON.stringify(saved));
+  mount.appendChild(tpl.content.cloneNode(true));
+
+  var scroller = document.getElementById('cs-scroll');
+  var inner = mount.querySelector('.cs-inner');
+  var content = mount.querySelector('.cs-content');
+  var sections = Array.prototype.slice.call(mount.querySelectorAll('section.cs-sec'));
+  var toastEl = mount.querySelector('.cs-toast');
+  var editing = false;
+
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add('is-on');
+    clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2600);
+  }
+  function safeSrc(s) { return typeof s === 'string' && (/^media\/[\w.\-]+$/.test(s) || /^\/_blob\/[\w\-]+$/.test(s)) ? s : ''; }
+
+  /* ---------- section rail, chips and mobile jump ---------- */
+  var railList = mount.querySelector('.cs-rail ul');
+  var jumpBtn = mount.querySelector('.cs-jump__btn');
+  var jumpList = mount.querySelector('#cs-jump-list');
+  var railBtns = [], jumpBtns = [];
+  sections.forEach(function (sec) {
+    [railList, jumpList].forEach(function (list, i) {
+      var li = document.createElement('li'); var b = document.createElement('button');
+      b.type = 'button'; b.textContent = sec.getAttribute('data-title'); b.dataset.target = sec.id;
+      b.addEventListener('click', function () { goTo(sec); if (i === 1) setJump(false); });
+      li.appendChild(b); list.appendChild(li); (i ? jumpBtns : railBtns).push(b);
+    });
+  });
+  function goTo(sec) {
+    var top = sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    var offset = window.matchMedia('(max-width: 1000px)').matches ? 80 : 24;
+    scroller.scrollTo({ top: Math.max(0, top - offset), behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function setJump(open) { jumpList.hidden = !open; jumpBtn.setAttribute('aria-expanded', String(open)); }
+  jumpBtn.addEventListener('click', function () { setJump(jumpList.hidden); });
+  function setActive(id) {
+    railBtns.concat(jumpBtns).forEach(function (b) { b.classList.toggle('is-on', b.dataset.target === id); });
+    var on = railBtns.filter(function (b) { return b.dataset.target === id; })[0];
+    if (on && window.matchMedia('(max-width: 1000px)').matches) {
+      var ul = on.closest('ul'); ul.scrollTo({ left: on.offsetLeft - 40, behavior: reduce ? 'auto' : 'smooth' });
+    }
+    var sec = document.getElementById(id);
+    if (sec) jumpBtn.firstChild.nodeValue = sec.getAttribute('data-title') + ' ';
+  }
+  var visible = {};
+  var spy = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { visible[e.target.id] = e.isIntersecting; });
+    var first = sections.filter(function (s) { return visible[s.id]; })[0];
+    if (first) setActive(first.id);
+  }, { root: scroller, rootMargin: '0px 0px -60% 0px', threshold: 0 });
+  sections.forEach(function (s) { spy.observe(s); });
+  setActive(sections[0].id);
+
+  /* ---------- reveal ---------- */
+  var revealer = reduce ? null : new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); revealer.unobserve(e.target); } });
+  }, { root: scroller, rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+  function observeReveal(root) {
+    if (!revealer) return;
+    root.querySelectorAll('[data-reveal], [data-reveal-lines]').forEach(function (el) { if (!el.classList.contains('is-in')) revealer.observe(el); });
+  }
+
+  /* ---------- media + placeholders ---------- */
+  function anchors() { return Array.prototype.slice.call(content.querySelectorAll('[data-anchor]')); }
+  function itemsAt(a) { return state.items.filter(function (it) { return it.anchor === a; }); }
+
+  function icon(kind) {
+    var ns = 'http://www.w3.org/2000/svg'; var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('width', '16'); s.setAttribute('height', '16'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    var p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', kind === 'text' ? 'M5 7h14M5 12h14M5 17h9' : 'M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4M15 9h.01');
+    s.appendChild(p); return s;
+  }
+
+  function editableText(el, it, key) {
+    el.textContent = it[key] || '';
+    if (!editing) return;
+    try { el.contentEditable = 'plaintext-only'; } catch (e) { el.contentEditable = 'true'; }
+    if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
+    el.spellcheck = true;
+    el.addEventListener('input', function () { it[key] = el.textContent.trim(); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  }
+
+  function renderItem(it) {
+    var fig = document.createElement('figure'); fig.className = 'cs-item'; fig.dataset.id = it.id; fig.setAttribute('data-reveal', '');
+    var src = safeSrc(it.src);
+    if (it.kind === 'placeholder' || !src) {
+      var ph = document.createElement('div'); ph.className = 'cs-ph' + (it.text ? ' cs-ph--text' : '');
+      var ic = document.createElement('div'); ic.className = 'cs-ph__icon'; ic.appendChild(icon(it.text ? 'text' : 'image'));
+      var lb = document.createElement('div'); lb.className = 'cs-ph__label'; editableText(lb, it, 'label');
+      var hn = document.createElement('div'); hn.className = 'cs-ph__hint'; editableText(hn, it, 'hint');
+      ph.appendChild(ic); ph.appendChild(lb); ph.appendChild(hn); fig.appendChild(ph);
+    } else if (it.kind === 'video') {
+      var v = document.createElement('video'); v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = src;
+      var poster = safeSrc(it.poster); if (poster) v.poster = poster;
+      v.setAttribute('aria-label', it.caption || 'Walkthrough video');
+      fig.appendChild(v);
+    } else {
+      var img = document.createElement('img'); img.src = src; img.alt = it.caption || ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.addEventListener('click', function () { if (!editing) openLightbox(src, img.alt); });
+      fig.appendChild(img);
+    }
+    if (it.kind !== 'placeholder' && src && (it.caption || editing)) {
+      var cap = document.createElement('figcaption'); editableText(cap, it, 'caption'); fig.appendChild(cap);
+    }
+    return fig;
+  }
+
+  function renderItems() {
+    content.querySelectorAll('.cs-item').forEach(function (n) { n.remove(); });
+    anchors().forEach(function (a) {
+      var after = a;
+      itemsAt(a.getAttribute('data-anchor')).forEach(function (it) {
+        var node = renderItem(it);
+        after.insertAdjacentElement('afterend', node); after = node;
+      });
+    });
+    observeReveal(content);
+  }
+
+  /* ---------- lightbox ---------- */
+  function openLightbox(src, alt) {
+    var lb = document.createElement('div'); lb.className = 'cs-lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Image preview');
+    var im = document.createElement('img'); im.src = src; im.alt = alt || ''; lb.appendChild(im);
+    function close() { lb.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    lb.addEventListener('click', close); document.addEventListener('keydown', onKey);
+    mount.appendChild(lb);
+  }
+
+  /* ---------- boot ---------- */
+  renderItems();
+  observeReveal(mount);
+
+}
+
+fetch('json/case-study.json')
+  .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(csBoot)
+  .catch(function () {
+    csBoot({ items: [] });
+    var n = document.createElement('div');
+    n.textContent = 'Media could not load: open this page through a web server (for example: npx serve) rather than as a file.';
+    n.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;background:#292524;color:#fff;font:400 13px/1.4 ui-monospace,monospace;padding:10px 16px;border-radius:999px;max-width:90vw;text-align:center';
+    document.body.appendChild(n);
+  });
+</script>
+</body>
+</html>
