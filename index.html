@@ -326,7 +326,7 @@ function csBoot(saved) {
     toastEl.textContent = msg; toastEl.classList.add('is-on');
     clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.classList.remove('is-on'); }, 2600);
   }
-  function safeSrc(s) { return typeof s === 'string' && (/^media\/[\w.\-]+$/.test(s) || /^\/_blob\/[\w\-]+$/.test(s)) ? s : ''; }
+  function safeSrc(s) { return typeof s === 'string' && (/^assets\/[\w.\-]+$/.test(s) || /^\/_blob\/[\w\-]+$/.test(s)) ? s : ''; }
 
   /* ---------- section rail, chips and mobile jump ---------- */
   var railList = mount.querySelector('.cs-rail ul');
